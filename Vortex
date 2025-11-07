@@ -1,0 +1,133 @@
+-- Vortex Script - Roblox Fly Script (No Loadstring)
+-- Press E to toggle fly mode
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local rootPart = character:WaitForChild("HumanoidRootPart")
+
+local flying = false
+local flySpeed = 50
+local bodyVelocity
+local bodyGyro
+local flyConnection
+
+-- Function to create fly objects
+local function createFlyObjects()
+    bodyVelocity = Instance.new("BodyVelocity")
+    bodyVelocity.MaxForce = Vector3.new(0, 0, 0)
+    bodyVelocity.Velocity = Vector3.new(0, 0, 0)
+    bodyVelocity.Parent = rootPart
+    
+    bodyGyro = Instance.new("BodyGyro")
+    bodyGyro.MaxTorque = Vector3.new(0, 0, 0)
+    bodyGyro.P = 9000
+    bodyGyro.D = 500
+    bodyGyro.Parent = rootPart
+end
+
+-- Function to remove fly objects
+local function removeFlyObjects()
+    if bodyVelocity then
+        bodyVelocity:Destroy()
+        bodyVelocity = nil
+    end
+    if bodyGyro then
+        bodyGyro:Destroy()
+        bodyGyro = nil
+    end
+end
+
+-- Function to start flying
+local function startFlying()
+    flying = true
+    createFlyObjects()
+    
+    humanoid.PlatformStand = true
+    bodyVelocity.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+    bodyGyro.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+    
+    -- Fly loop
+    flyConnection = RunService.Heartbeat:Connect(function()
+        if not flying then return end
+        
+        local camera = workspace.CurrentCamera
+        local moveDirection = Vector3.new(0, 0, 0)
+        
+        -- Get movement input
+        if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+            moveDirection = moveDirection + (camera.CFrame.LookVector)
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+            moveDirection = moveDirection - (camera.CFrame.LookVector)
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+            moveDirection = moveDirection - (camera.CFrame.RightVector)
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+            moveDirection = moveDirection + (camera.CFrame.RightVector)
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+            moveDirection = moveDirection + Vector3.new(0, 1, 0)
+        end
+        if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+            moveDirection = moveDirection - Vector3.new(0, 1, 0)
+        end
+        
+        -- Apply movement
+        if moveDirection.Magnitude > 0 then
+            moveDirection = moveDirection.Unit
+        end
+        
+        bodyVelocity.Velocity = moveDirection * flySpeed
+        bodyGyro.CFrame = camera.CFrame
+    end)
+    
+    print("[Vortex Script] Flying enabled!")
+end
+
+-- Function to stop flying
+local function stopFlying()
+    flying = false
+    
+    if flyConnection then
+        flyConnection:Disconnect()
+        flyConnection = nil
+    end
+    
+    humanoid.PlatformStand = false
+    removeFlyObjects()
+    
+    print("[Vortex Script] Flying disabled!")
+end
+
+-- Toggle fly with E key
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    
+    if input.KeyCode == Enum.KeyCode.E then
+        if flying then
+            stopFlying()
+        else
+            startFlying()
+        end
+    end
+end)
+
+-- Handle character respawn
+player.CharacterAdded:Connect(function(newCharacter)
+    character = newCharacter
+    humanoid = character:WaitForChild("Humanoid")
+    rootPart = character:WaitForChild("HumanoidRootPart")
+    
+    if flying then
+        stopFlying()
+    end
+end)
+
+print("[Vortex Script] Loaded! Press E to toggle fly mode.")
+print("[Vortex Script] Controls: WASD to move, Space to go up, LeftShift to go down")
